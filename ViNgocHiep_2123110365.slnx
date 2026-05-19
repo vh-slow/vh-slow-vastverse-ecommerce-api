@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ViNgocHiep_2123110365.Data/ViNgocHiep_2123110365.Data.csproj" />
+  <Project Path="ViNgocHiep_2123110365.Services/ViNgocHiep_2123110365.Services.csproj" />
+  <Project Path="ViNgocHiep_2123110365/ViNgocHiep_2123110365.API.csproj" />
+</Solution>

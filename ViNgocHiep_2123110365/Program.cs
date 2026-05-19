@@ -4,12 +4,14 @@ using Microsoft.OpenApi.Models;
 using System.Text;
 using ViNgocHiep_2123110365.API.Middlewares;
 using ViNgocHiep_2123110365.Data;
+using ViNgocHiep_2123110365.Data.Context;
+using ViNgocHiep_2123110365.Services;
 
 namespace ViNgocHiep_2123110365.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +21,9 @@ namespace ViNgocHiep_2123110365.API
 
             // register Data tier (EF Core DBContext)
             builder.Services.AddDataServices(connectionString);
+
+            // register Services tier
+            builder.Services.AddBusinessServices();
 
             // config JWT Authentication
             var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -83,6 +88,20 @@ namespace ViNgocHiep_2123110365.API
             // build, pipeline, run app
             var app = builder.Build();
 
+            using (var scope = app.Services.CreateScope())
+            {
+                var services = scope.ServiceProvider;
+                try
+                {
+                    var context = services.GetRequiredService<ApplicationDbContext>();
+                    await DataSeeder.SeedDataAsync(context);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Lỗi khi Seed Data: {ex.Message}");
+                }
+            }
+
             // register Middleware 
             app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -91,18 +110,19 @@ namespace ViNgocHiep_2123110365.API
                 app.UseSwagger();
                 app.UseSwaggerUI(options =>
                 {
-                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "ViNgocHiep E-Commerce API v1");
+                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "VastVerse E-Commerce API v1");
                 });
             }
 
             app.UseHttpsRedirection();
+            app.UseStaticFiles();
 
             app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapControllers();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

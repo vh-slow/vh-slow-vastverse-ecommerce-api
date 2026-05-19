@@ -12,6 +12,9 @@ namespace ViNgocHiep_2123110365.Services.DTOs.Requests.Products
 
         public string? Description { get; set; }
 
+        [Required(ErrorMessage = "Trạng thái không được để trống")]
+        public int Status { get; set; }
+
         [Required]
         [MinLength(1, ErrorMessage = "Sản phẩm phải có ít nhất 1 biến thể (SKU)")]
         public List<VariantCreateDto> Variants { get; set; } = new List<VariantCreateDto>();

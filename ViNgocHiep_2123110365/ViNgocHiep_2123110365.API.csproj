@@ -16,10 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Controllers\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\ViNgocHiep_2123110365.Services\ViNgocHiep_2123110365.Services.csproj" />
   </ItemGroup>
 

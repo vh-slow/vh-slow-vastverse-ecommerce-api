@@ -61,6 +61,67 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Cart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("Carts");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.CartItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CartId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductVariantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CartId");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.ToTable("CartItems");
+                });
+
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -167,12 +228,14 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("ShippingFee")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -207,6 +270,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("PriceSnapshot")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductVariantId")
@@ -288,7 +352,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
 
                     b.Property<string>("OtpCode")
                         .IsRequired()
-                        .HasColumnType("CHAR(6)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -451,7 +515,11 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -549,6 +617,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid>("UserId")
@@ -584,6 +653,9 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LogoUrl")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Name")
@@ -676,9 +748,11 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("Latitude")
-                        .HasColumnType("decimal(10,8)");
+                        .HasPrecision(11, 8)
+                        .HasColumnType("decimal(11,8)");
 
                     b.Property<decimal?>("Longitude")
+                        .HasPrecision(11, 8)
                         .HasColumnType("decimal(11,8)");
 
                     b.Property<string>("Province")
@@ -719,10 +793,40 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Cart", b =>
+                {
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
+                        .WithOne("Cart")
+                        .HasForeignKey("ViNgocHiep_2123110365.Data.Entities.Cart", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.CartItem", b =>
+                {
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.Cart", "Cart")
+                        .WithMany("CartItems")
+                        .HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.ProductVariant", "ProductVariant")
+                        .WithMany("CartItems")
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cart");
+
+                    b.Navigation("ProductVariant");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Category", b =>
@@ -739,13 +843,13 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.ProductVariant", "ProductVariant")
                         .WithMany("InventoryTransactions")
                         .HasForeignKey("ProductVariantId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("ProductVariant");
@@ -756,7 +860,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Order", b =>
                 {
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
-                        .WithMany()
+                        .WithMany("Orders")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -769,7 +873,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Order", "Order")
                         .WithMany("OrderItems")
                         .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.ProductVariant", "ProductVariant")
@@ -788,13 +892,13 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Order", "Order")
                         .WithMany("OrderStatusHistories")
                         .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Order");
@@ -807,7 +911,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Order", "Order")
                         .WithMany("Payments")
                         .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Order");
@@ -846,7 +950,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Specification", "Specification")
                         .WithMany("ProductSpecValues")
                         .HasForeignKey("SpecificationId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Product");
@@ -859,7 +963,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Product", "Product")
                         .WithMany("ProductVariants")
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Product");
@@ -870,13 +974,13 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Supplier", "Supplier")
                         .WithMany("StockIns")
                         .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Supplier");
@@ -889,7 +993,7 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Role", "Role")
                         .WithMany("Users")
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Role");
@@ -900,10 +1004,15 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
                         .WithMany("UserAddresses")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Cart", b =>
+                {
+                    b.Navigation("CartItems");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Category", b =>
@@ -933,6 +1042,8 @@ namespace ViNgocHiep_2123110365.Data.Migrations
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.ProductVariant", b =>
                 {
+                    b.Navigation("CartItems");
+
                     b.Navigation("InventoryTransactions");
 
                     b.Navigation("OrderItems");
@@ -955,6 +1066,10 @@ namespace ViNgocHiep_2123110365.Data.Migrations
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.User", b =>
                 {
+                    b.Navigation("Cart");
+
+                    b.Navigation("Orders");
+
                     b.Navigation("UserAddresses");
                 });
 #pragma warning restore 612, 618

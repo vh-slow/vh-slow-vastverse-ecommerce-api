@@ -9,6 +9,8 @@
         public decimal Price { get; set; }
         public int StockQuantity { get; set; } = 0;
 
+        public string? ImageUrl { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
         public DateTime? DeletedAt { get; set; }
@@ -17,5 +19,7 @@
         public Product Product { get; set; } = null!;
         public ICollection<InventoryTransaction> InventoryTransactions { get; set; } = new List<InventoryTransaction>();
         public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+
+        public ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
     }
 }

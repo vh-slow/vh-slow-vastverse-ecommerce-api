@@ -21,5 +21,9 @@ namespace ViNgocHiep_2123110365.Data.Entities
         // Navigation Properties
         public Role Role { get; set; } = null!;
         public ICollection<UserAddress> UserAddresses { get; set; } = new List<UserAddress>();
+
+        public ICollection<Order> Orders { get; set; } = new List<Order>();
+
+        public Cart? Cart { get; set; }
     }
 }

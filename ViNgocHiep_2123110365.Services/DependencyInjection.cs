@@ -13,6 +13,8 @@ namespace ViNgocHiep_2123110365.Services
             services.AddScoped<IProductService, ProductService>();
             services.AddScoped<IOrderService, OrderService>();
 
+            services.AddScoped<ICartService, CartService>();
+
             return services;
         }
     }

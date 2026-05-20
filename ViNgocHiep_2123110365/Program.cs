@@ -3,8 +3,10 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
 using ViNgocHiep_2123110365.API.Middlewares;
+using ViNgocHiep_2123110365.API.Services;
 using ViNgocHiep_2123110365.Data;
 using ViNgocHiep_2123110365.Data.Context;
+using ViNgocHiep_2123110365.Data.Interfaces;
 using ViNgocHiep_2123110365.Services;
 
 namespace ViNgocHiep_2123110365.API
@@ -54,10 +56,13 @@ namespace ViNgocHiep_2123110365.API
 
             builder.Services.AddEndpointsApiExplorer();
 
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
             // Swagger
             builder.Services.AddSwaggerGen(options =>
             {
-                options.SwaggerDoc("v1", new OpenApiInfo { Title = "Đồ án Thương mại Điện tử Drone & Robot - API", Version = "v1" });
+                options.SwaggerDoc("v1", new OpenApiInfo { Title = "VastVerse E-Commerce: Drone & Robot - API", Version = "v1" });
 
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {

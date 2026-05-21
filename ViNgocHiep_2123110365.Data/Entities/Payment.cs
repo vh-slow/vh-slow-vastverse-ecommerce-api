@@ -7,7 +7,9 @@ namespace ViNgocHiep_2123110365.Data.Entities
         public int Id { get; set; }
         public int OrderId { get; set; }
         public PaymentMethod Method { get; set; }
-        public int Status { get; set; } = 1;
+
+        public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
+
         public string? TransactionCode { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

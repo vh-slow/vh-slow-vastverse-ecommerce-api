@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using ViNgocHiep_2123110365.Services.DTOs.Requests.Base;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Products;
 using ViNgocHiep_2123110365.Services.Exceptions;
 using ViNgocHiep_2123110365.Services.Interfaces;
@@ -71,6 +72,13 @@ namespace ViNgocHiep_2123110365.API.Controllers.Admin
             return Ok(new { StatusCode = 200, Message = "Xóa sản phẩm thành công" });
         }
 
+        [HttpPut("{id}/restore")]
+        public async Task<IActionResult> RestoreProduct(int id)
+        {
+            await _productService.RestoreProductAsync(id);
+            return Ok(new { StatusCode = 200, Message = "Khôi phục sản phẩm thành công" });
+        }
+
         /// <summary>
         /// API Upload file
         /// </summary>
@@ -85,6 +93,16 @@ namespace ViNgocHiep_2123110365.API.Controllers.Admin
                 Message = $"Tải lên thành công {imageUrls.Count} hình ảnh",
                 Data = imageUrls
             });
+        }
+
+        [HttpGet("variants/{variantId}/inventory-logs")]
+        public async Task<IActionResult> GetVariantInventoryLogs(
+            int variantId,
+            [FromQuery] PaginationFilter filter,
+            [FromServices] IInventoryService inventoryService)
+        {
+            var result = await inventoryService.GetVariantInventoryLogsAsync(variantId, filter);
+            return Ok(new { StatusCode = 200, Message = "Thành công", Data = result });
         }
     }
 }

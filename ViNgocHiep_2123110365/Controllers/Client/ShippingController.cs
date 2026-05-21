@@ -8,11 +8,11 @@ namespace ViNgocHiep_2123110365.API.Controllers.Client
     [Route("api/shipping")]
     [ApiController]
     [Authorize]
-    public class ClientShippingController : ControllerBase
+    public class ShippingController : ControllerBase
     {
         private readonly IShippingService _shippingService;
 
-        public ClientShippingController(IShippingService shippingService)
+        public ShippingController(IShippingService shippingService)
         {
             _shippingService = shippingService;
         }

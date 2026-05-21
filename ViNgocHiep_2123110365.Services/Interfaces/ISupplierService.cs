@@ -12,5 +12,6 @@ namespace ViNgocHiep_2123110365.Services.Interfaces
         Task<bool> UpdateSupplierAsync(int id, SupplierRequest request);
         Task<bool> DeleteSupplierAsync(int id);
         Task<bool> RestoreSupplierAsync(int id);
+        Task<List<SupplierResponse>> GetAllActiveSuppliersForClientAsync();
     }
 }

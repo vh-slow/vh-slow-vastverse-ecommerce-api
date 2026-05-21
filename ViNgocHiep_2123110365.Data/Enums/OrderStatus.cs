@@ -3,10 +3,14 @@
     public enum OrderStatus
     {
         Pending = 1,
-        Confirmed = 2,
-        Shipping = 3,
-        Delivered = 4,
-        Canceled = 5
+        PaymentFailed = 2,
 
+        Confirmed = 3,
+        Shipping = 4,
+        Delivered = 5,
+
+        Canceled = 6,
+        Refunded = 7,
+        Returned = 8
     }
 }

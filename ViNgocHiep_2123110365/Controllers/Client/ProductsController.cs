@@ -37,5 +37,12 @@ namespace ViNgocHiep_2123110365.API.Controllers.Client
             var result = await _productService.GetProductsForClientAsync(filter);
             return Ok(new { StatusCode = 200, Message = "Thành công", Data = result });
         }
+
+        [HttpGet("{slug}")]
+        public async Task<IActionResult> GetProductDetailForClient(string slug)
+        {
+            var result = await _productService.GetProductDetailForClientAsync(slug);
+            return Ok(new { StatusCode = 200, Message = "Thành công", Data = result });
+        }
     }
 }

@@ -1,7 +1,9 @@
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
 using System.Text;
 using System.Threading.RateLimiting;
 using ViNgocHiep_2123110365.API.Middlewares;
@@ -10,6 +12,7 @@ using ViNgocHiep_2123110365.Data;
 using ViNgocHiep_2123110365.Data.Context;
 using ViNgocHiep_2123110365.Data.Interfaces;
 using ViNgocHiep_2123110365.Services;
+using ViNgocHiep_2123110365.Services.Interfaces;
 
 namespace ViNgocHiep_2123110365.API
 {
@@ -22,6 +25,14 @@ namespace ViNgocHiep_2123110365.API
             // get connect string appsettings.json
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+            // Serilog config
+            Log.Logger = new LoggerConfiguration()
+                .ReadFrom.Configuration(builder.Configuration)
+                .Enrich.FromLogContext()
+                .CreateLogger();
+
+            builder.Host.UseSerilog();
 
             // register Data tier (EF Core DBContext)
             builder.Services.AddDataServices(connectionString);
@@ -146,6 +157,15 @@ namespace ViNgocHiep_2123110365.API
                 });
             });
 
+            // Hangfire config
+            builder.Services.AddHangfire(configuration => configuration
+                .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UseSqlServerStorage(connectionString));
+
+            builder.Services.AddHangfireServer();
+
             // build, pipeline, run app
             var app = builder.Build();
 
@@ -163,7 +183,7 @@ namespace ViNgocHiep_2123110365.API
                 }
             }
 
-            app.UseMiddleware<GlobalExceptionMiddleware>();
+            app.UseMiddleware<ExceptionMiddleware>();
 
             if (app.Environment.IsDevelopment())
             {
@@ -182,10 +202,33 @@ namespace ViNgocHiep_2123110365.API
 
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseHangfireDashboard();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var recurringJobManager = scope.ServiceProvider.GetRequiredService<Hangfire.IRecurringJobManager>();
+                recurringJobManager.AddOrUpdate<ICleanupJobService>(
+                    "Automated-System-Cleanup",
+                    job => job.CleanExpiredOrdersAndOtpsAsync(),
+                    "*/15 * * * *"
+                );
+            }
 
             app.MapControllers();
 
-            await app.RunAsync();
+            try
+            {
+                Log.Information("Bắt đầu khởi chạy hệ thống VastVerse API...");
+                await app.RunAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Fatal(ex, "Hệ thống sập toàn diện do lỗi nghiêm trọng (Host terminated unexpectedly)");
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
         }
     }
 }

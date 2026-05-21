@@ -127,7 +127,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 {
                     OrderId = newOrder.Id,
                     Method = request.PaymentMethod,
-                    Status = 1,
+                    Status = PaymentStatus.Pending,
                     CreatedAt = DateTime.UtcNow
                 };
                 _context.Payments.Add(newPayment);

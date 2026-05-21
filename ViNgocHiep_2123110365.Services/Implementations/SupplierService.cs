@@ -146,5 +146,24 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             await _context.SaveChangesAsync();
             return true;
         }
+
+        public async Task<List<SupplierResponse>> GetAllActiveSuppliersForClientAsync()
+        {
+            var suppliers = await _context.Suppliers
+                .AsNoTracking()
+                .Where(s => s.DeletedAt == null && s.Status == 1)
+                .OrderBy(s => s.Name)
+                .Select(s => new SupplierResponse
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+
+                    LogoUrl = s.LogoUrl,
+
+                })
+                .ToListAsync();
+
+            return suppliers;
+        }
     }
 }

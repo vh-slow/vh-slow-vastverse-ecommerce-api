@@ -38,6 +38,14 @@ namespace ViNgocHiep_2123110365.Services
 
             services.AddHttpClient<IShippingService, GhnShippingService>();
 
+            services.AddScoped<IVnPayService, VnPayService>();
+
+            services.AddScoped<ICleanupJobService, CleanupJobService>();
+
+            services.AddScoped<IInventoryService, InventoryService>();
+
+            services.AddScoped<IAuditLogService, AuditLogService>();
+
             return services;
         }
     }

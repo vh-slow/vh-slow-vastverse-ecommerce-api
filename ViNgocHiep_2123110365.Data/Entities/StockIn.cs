@@ -4,14 +4,17 @@
     {
         public int Id { get; set; }
         public int SupplierId { get; set; }
+        public Guid UserId { get; set; }
+
         public decimal TotalAmount { get; set; }
         public string? Note { get; set; }
 
-        public Guid CreatedBy { get; set; }
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public Supplier? Supplier { get; set; }
+        public User? User { get; set; }
 
-        // Navigation Properties
-        public Supplier Supplier { get; set; } = null!;
-        public User User { get; set; } = null!;
+        public ICollection<StockInDetail> StockInDetails { get; set; } = new List<StockInDetail>();
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; set; }
     }
 }

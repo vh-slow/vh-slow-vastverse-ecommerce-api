@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using ViNgocHiep_2123110365.Data.Context;
 using ViNgocHiep_2123110365.Data.Entities;
 using ViNgocHiep_2123110365.Data.Enums;
@@ -15,10 +16,55 @@ namespace ViNgocHiep_2123110365.Services.Implementations
     public class ProductService : IProductService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IMemoryCache _cache;
 
-        public ProductService(ApplicationDbContext context)
+        public ProductService(ApplicationDbContext context, IMemoryCache cache)
         {
             _context = context;
+            _cache = cache;
+        }
+
+        public async Task<List<string>> GetSearchSuggestionsAsync(string searchQuery, int limit = 5)
+        {
+            if (string.IsNullOrWhiteSpace(searchQuery)) return new List<string>();
+
+            var queryNormalized = StringHelper.RemoveDiacritics(searchQuery);
+
+            const string cacheKey = "AllActiveProductNames";
+            if (!_cache.TryGetValue(cacheKey, out List<string>? productNames))
+            {
+                productNames = await _context.Products
+                    .Where(p => p.Status == 1 && p.DeletedAt == null)
+                    .Select(p => p.Name)
+                    .AsNoTracking()
+                    .ToListAsync();
+
+                _cache.Set(cacheKey, productNames, TimeSpan.FromMinutes(30));
+            }
+
+            if (productNames == null || !productNames.Any()) return new List<string>();
+
+            var suggestions = productNames
+                .Select(name => new
+                {
+                    Name = name,
+                    NormalizedName = StringHelper.RemoveDiacritics(name),
+                })
+                .Select(x => new
+                {
+                    x.Name,
+                    Distance = x.NormalizedName.Contains(queryNormalized)
+                               ? 0
+                               : StringHelper.ComputeLevenshteinDistance(queryNormalized, x.NormalizedName)
+                })
+                .Where(x => x.Distance <= 4)
+                .OrderBy(x => x.Distance)
+                .ThenBy(x => x.Name.Length)
+                .Select(x => x.Name)
+                .Take(limit)
+                .ToList();
+
+            return suggestions;
         }
 
         public async Task<PagedResponse<ProductResponse>> GetProductsForClientAsync(ClientProductFilter filter)
@@ -32,7 +78,25 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
             {
-                query = query.Where(p => p.Name.Contains(filter.SearchQuery));
+                var exactMatchQuery = query.Where(p => p.Name.Contains(filter.SearchQuery));
+
+                if (await exactMatchQuery.AnyAsync())
+                {
+                    query = exactMatchQuery;
+                }
+                else
+                {
+                    var suggestedNames = await GetSearchSuggestionsAsync(filter.SearchQuery, 10);
+
+                    if (suggestedNames.Any())
+                    {
+                        query = query.Where(p => suggestedNames.Contains(p.Name));
+                    }
+                    else
+                    {
+                        query = query.Where(p => false);
+                    }
+                }
             }
 
             if (filter.CategorySlugs != null && filter.CategorySlugs.Any())
@@ -326,6 +390,59 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             }
 
             return uploadedUrls;
+        }
+
+        public async Task<PriceRangeResponse> GetProductPriceRangeAsync(ClientProductFilter filter)
+        {
+            var query = _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
+                .Where(p => p.DeletedAt == null && p.Status == 1)
+                .AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
+            {
+                var exactMatchQuery = query.Where(p => p.Name.Contains(filter.SearchQuery));
+
+                if (await exactMatchQuery.AnyAsync())
+                {
+                    query = exactMatchQuery;
+                }
+                else
+                {
+                    var suggestedNames = await GetSearchSuggestionsAsync(filter.SearchQuery, 10);
+                    if (suggestedNames.Any())
+                    {
+                        query = query.Where(p => suggestedNames.Contains(p.Name));
+                    }
+                    else
+                    {
+                        query = query.Where(p => false);
+                    }
+                }
+            }
+
+            if (filter.CategorySlugs != null && filter.CategorySlugs.Any())
+            {
+                query = query.Where(p => p.Category != null && filter.CategorySlugs.Contains(p.Category.Slug));
+            }
+
+            var variantsQuery = query.SelectMany(p => p.ProductVariants.Where(v => v.DeletedAt == null));
+
+            decimal minPrice = 0;
+            decimal maxPrice = 0;
+
+            if (await variantsQuery.AnyAsync())
+            {
+                minPrice = await variantsQuery.MinAsync(v => v.Price);
+                maxPrice = await variantsQuery.MaxAsync(v => v.Price);
+            }
+
+            return new PriceRangeResponse
+            {
+                MinPrice = minPrice,
+                MaxPrice = maxPrice
+            };
         }
     }
 }

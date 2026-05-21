@@ -15,7 +15,7 @@ namespace ViNgocHiep_2123110365.Data.Context
             _currentUserService = currentUserService;
         }
 
-        #region Declare 18 DbSets
+        #region Declare DbSets
         public DbSet<Role> Roles { get; set; } = null!;
         public DbSet<User> Users { get; set; } = null!;
         public DbSet<PasswordReset> PasswordResets { get; set; } = null!;
@@ -41,6 +41,13 @@ namespace ViNgocHiep_2123110365.Data.Context
 
         public DbSet<Cart> Carts { get; set; }
         public DbSet<CartItem> CartItems { get; set; }
+
+        public DbSet<StockInDetail> StockInDetails { get; set; }
+
+        public DbSet<Banner> Banners { get; set; }
+        public DbSet<ProductView> ProductViews { get; set; }
+
+        public DbSet<TeamMember> TeamMembers { get; set; }
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -92,6 +99,7 @@ namespace ViNgocHiep_2123110365.Data.Context
             modelBuilder.Entity<Category>().HasIndex(c => new { c.Slug, c.DeletedAt }).IsUnique();
             modelBuilder.Entity<Product>().HasIndex(p => new { p.Slug, p.DeletedAt }).IsUnique();
             modelBuilder.Entity<ProductVariant>().HasIndex(pv => new { pv.Sku, pv.DeletedAt }).IsUnique();
+            modelBuilder.Entity<StockInDetail>().Property(sd => sd.ImportPrice).HasPrecision(18, 2);
 
             modelBuilder.Entity<Cart>()
                 .HasOne(c => c.User)
@@ -110,6 +118,59 @@ namespace ViNgocHiep_2123110365.Data.Context
                 .WithMany(pv => pv.CartItems)
                 .HasForeignKey(ci => ci.ProductVariantId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<StockInDetail>()
+                .HasOne(sd => sd.StockIn)
+                .WithMany(s => s.StockInDetails)
+                .HasForeignKey(sd => sd.StockInId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<StockInDetail>()
+                .HasOne(sd => sd.ProductVariant)
+                .WithMany(pv => pv.StockInDetails)
+                .HasForeignKey(sd => sd.ProductVariantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Banner>(entity =>
+            {
+                entity.HasQueryFilter(b => b.DeletedAt == null);
+
+                entity.Property(b => b.Title).HasMaxLength(255);
+                entity.Property(b => b.Subtitle).HasMaxLength(150);
+                entity.Property(b => b.Description).HasMaxLength(500);
+                entity.Property(b => b.ImageUrl).HasMaxLength(500);
+                entity.Property(b => b.VideoUrl).HasMaxLength(500);
+                entity.Property(b => b.ButtonText).HasMaxLength(50);
+                entity.Property(b => b.LinkUrl).HasMaxLength(500);
+
+                entity.Property(b => b.Placement).HasConversion<int>();
+            });
+
+            modelBuilder.Entity<ProductView>(entity =>
+            {
+                entity.HasKey(pv => pv.Id);
+                entity.HasIndex(pv => pv.UserId);
+                entity.HasIndex(pv => pv.ProductId);
+                entity.HasOne(pv => pv.User)
+                    .WithMany()
+                    .HasForeignKey(pv => pv.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(pv => pv.Product)
+                    .WithMany()
+                    .HasForeignKey(pv => pv.ProductId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<TeamMember>(entity =>
+            {
+                entity.HasKey(t => t.Id);
+                entity.HasQueryFilter(t => t.DeletedAt == null);
+                entity.Property(t => t.FullName).HasMaxLength(150);
+                entity.Property(t => t.Position).HasMaxLength(150);
+                entity.Property(t => t.AvatarUrl).HasMaxLength(500);
+                entity.Property(t => t.Bio).HasMaxLength(1000);
+            });
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

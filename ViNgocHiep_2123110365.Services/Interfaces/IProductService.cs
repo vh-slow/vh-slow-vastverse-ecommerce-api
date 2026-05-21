@@ -19,5 +19,9 @@ namespace ViNgocHiep_2123110365.Services.Interfaces
         Task<bool> DeleteProductAsync(int id);
 
         Task<List<string>> UploadProductImagesAsync(int productId, List<IFormFile> images);
+
+        Task<List<string>> GetSearchSuggestionsAsync(string searchQuery, int limit = 5);
+
+        Task<PriceRangeResponse> GetProductPriceRangeAsync(ClientProductFilter filter);
     }
 }

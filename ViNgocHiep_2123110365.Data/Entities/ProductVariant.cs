@@ -21,5 +21,7 @@
         public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 
         public ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
+
+        public ICollection<StockInDetail> StockInDetails { get; set; } = new List<StockInDetail>();
     }
 }

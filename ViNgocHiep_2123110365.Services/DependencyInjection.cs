@@ -15,6 +15,23 @@ namespace ViNgocHiep_2123110365.Services
 
             services.AddScoped<ICartService, CartService>();
 
+            services.AddScoped<IStockInService, StockInService>();
+
+            services.AddScoped<IUserProfileService, UserProfileService>();
+
+            services.AddScoped<ICategoryService, CategoryService>();
+            services.AddScoped<ISpecificationService, SpecificationService>();
+            services.AddScoped<ISupplierService, SupplierService>();
+
+            services.AddScoped<IBannerService, BannerService>();
+
+            services.AddScoped<IRecommendationService, RecommendationService>();
+
+            services.AddScoped<ITeamMemberService, TeamMemberService>();
+
+            services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<IPasswordResetService, PasswordResetService>();
+
             return services;
         }
     }

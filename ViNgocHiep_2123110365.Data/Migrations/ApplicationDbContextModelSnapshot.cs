@@ -61,6 +61,65 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Banner", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ButtonText")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Placement")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Banners");
+                });
+
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Cart", b =>
                 {
                     b.Property<int>("Id")
@@ -550,6 +609,32 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.ToTable("ProductVariants");
                 });
 
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.ProductView", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ViewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ProductViews");
+                });
+
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -607,9 +692,6 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid>("CreatedBy")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("Note")
                         .HasColumnType("nvarchar(max)");
 
@@ -619,6 +701,9 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
@@ -630,6 +715,39 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("StockIns");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.StockInDetail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("ImportPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ProductVariantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StockInId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.HasIndex("StockInId");
+
+                    b.ToTable("StockInDetails");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Supplier", b =>
@@ -677,6 +795,52 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Suppliers");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.TeamMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TeamMembers");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.User", b =>
@@ -969,6 +1133,25 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.ProductView", b =>
+                {
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.StockIn", b =>
                 {
                     b.HasOne("ViNgocHiep_2123110365.Data.Entities.Supplier", "Supplier")
@@ -986,6 +1169,25 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Navigation("Supplier");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.StockInDetail", b =>
+                {
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.ProductVariant", "ProductVariant")
+                        .WithMany("StockInDetails")
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ViNgocHiep_2123110365.Data.Entities.StockIn", "StockIn")
+                        .WithMany("StockInDetails")
+                        .HasForeignKey("StockInId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ProductVariant");
+
+                    b.Navigation("StockIn");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.User", b =>
@@ -1047,6 +1249,8 @@ namespace ViNgocHiep_2123110365.Data.Migrations
                     b.Navigation("InventoryTransactions");
 
                     b.Navigation("OrderItems");
+
+                    b.Navigation("StockInDetails");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Role", b =>
@@ -1057,6 +1261,11 @@ namespace ViNgocHiep_2123110365.Data.Migrations
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Specification", b =>
                 {
                     b.Navigation("ProductSpecValues");
+                });
+
+            modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.StockIn", b =>
+                {
+                    b.Navigation("StockInDetails");
                 });
 
             modelBuilder.Entity("ViNgocHiep_2123110365.Data.Entities.Supplier", b =>

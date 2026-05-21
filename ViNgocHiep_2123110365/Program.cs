@@ -58,6 +58,7 @@ namespace ViNgocHiep_2123110365.API
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+            builder.Services.AddMemoryCache();
 
             // Swagger
             builder.Services.AddSwaggerGen(options =>
@@ -67,11 +68,11 @@ namespace ViNgocHiep_2123110365.API
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {
                     Name = "Authorization",
-                    Type = SecuritySchemeType.ApiKey,
+                    Type = SecuritySchemeType.Http,
                     Scheme = "Bearer",
                     BearerFormat = "JWT",
                     In = ParameterLocation.Header,
-                    Description = "Nhập Token"
+                    Description = "Vui lòng dán Token JWT vào ô bên dưới."
                 });
 
                 options.AddSecurityRequirement(new OpenApiSecurityRequirement

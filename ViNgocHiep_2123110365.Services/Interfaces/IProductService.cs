@@ -23,5 +23,9 @@ namespace ViNgocHiep_2123110365.Services.Interfaces
         Task<List<string>> GetSearchSuggestionsAsync(string searchQuery, int limit = 5);
 
         Task<PriceRangeResponse> GetProductPriceRangeAsync(ClientProductFilter filter);
+
+        Task<ProductDetailResponse> GetProductDetailForClientAsync(string slug);
+
+        Task<bool> RestoreProductAsync(int id);
     }
 }

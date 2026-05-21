@@ -28,9 +28,15 @@ namespace ViNgocHiep_2123110365.Services
             services.AddScoped<IRecommendationService, RecommendationService>();
 
             services.AddScoped<ITeamMemberService, TeamMemberService>();
+            services.AddScoped<ITeamMemberService, TeamMemberService>();
 
             services.AddScoped<IEmailService, EmailService>();
-            services.AddScoped<IPasswordResetService, PasswordResetService>();
+
+            services.AddScoped<ICacheService, CacheService>();
+
+            services.AddScoped<IWarehouseService, WarehouseService>();
+
+            services.AddHttpClient<IShippingService, GhnShippingService>();
 
             return services;
         }

@@ -13,10 +13,23 @@ namespace ViNgocHiep_2123110365.Services.Implementations
     public class CategoryService : ICategoryService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ICacheService _cacheService;
 
-        public CategoryService(ApplicationDbContext context)
+        private const string CACHE_KEY_TREE = "Category_Tree";
+        private const string CACHE_KEY_CHILDREN = "Category_Children";
+        private const string CACHE_KEY_PARENTS = "Category_Parents";
+
+        public CategoryService(ApplicationDbContext context, ICacheService cacheService)
         {
             _context = context;
+            _cacheService = cacheService;
+        }
+
+        private async Task ClearCategoryCachesAsync()
+        {
+            await _cacheService.RemoveDataAsync(CACHE_KEY_TREE);
+            await _cacheService.RemoveDataAsync(CACHE_KEY_CHILDREN);
+            await _cacheService.RemoveDataAsync(CACHE_KEY_PARENTS);
         }
 
         private async Task ValidateTwoLevelHierarchyAsync(int? parentId, int? currentCategoryId = null)
@@ -73,29 +86,6 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             return new PagedResponse<CategoryResponse>(items, filter.PageNumber, filter.PageSize, totalRecords);
         }
 
-        public async Task<List<CategoryResponse>> GetParentCategoriesAsync(string? searchQuery)
-        {
-            var query = _context.Categories
-                .Where(c => c.ParentId == null && c.DeletedAt == null)
-                .AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(searchQuery))
-            {
-                query = query.Where(c => c.Name.Contains(searchQuery.Trim()));
-            }
-
-            return await query
-                .Select(c => new CategoryResponse
-                {
-                    Id = c.Id,
-                    Name = c.Name,
-                    Slug = c.Slug,
-                    Image = c.Image,
-                    ParentId = null,
-                    CreatedAt = c.CreatedAt
-                }).ToListAsync();
-        }
-
         public async Task<CategoryResponse> GetCategoryByIdAsync(int id)
         {
             var category = await _context.Categories
@@ -134,6 +124,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             _context.Categories.Add(category);
             await _context.SaveChangesAsync();
 
+            await ClearCategoryCachesAsync();
+
             return await GetCategoryByIdAsync(category.Id);
         }
 
@@ -156,6 +148,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             }
 
             await _context.SaveChangesAsync();
+
+            await ClearCategoryCachesAsync();
+
             return true;
         }
 
@@ -174,6 +169,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             category.DeletedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+
+            await ClearCategoryCachesAsync();
+
             return true;
         }
 
@@ -191,11 +189,55 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             category.DeletedAt = null;
             await _context.SaveChangesAsync();
+
+            await ClearCategoryCachesAsync();
             return true;
+        }
+
+        public async Task<List<CategoryResponse>> GetParentCategoriesAsync(string? searchQuery)
+        {
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                var cachedData = await _cacheService.GetDataAsync<List<CategoryResponse>>(CACHE_KEY_PARENTS);
+                if (cachedData != null) return cachedData;
+            }
+
+            var query = _context.Categories
+                .Where(c => c.ParentId == null && c.DeletedAt == null)
+                .AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                query = query.Where(c => c.Name.Contains(searchQuery.Trim()));
+            }
+
+            var result = await query
+                .Select(c => new CategoryResponse
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                    Slug = c.Slug,
+                    Image = c.Image,
+                    ParentId = null,
+                    CreatedAt = c.CreatedAt
+                }).ToListAsync();
+
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                await _cacheService.SetDataAsync(CACHE_KEY_PARENTS, result, TimeSpan.FromHours(2));
+            }
+
+            return result;
         }
 
         public async Task<List<CategoryResponse>> GetChildCategoriesAsync(string? searchQuery)
         {
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                var cachedData = await _cacheService.GetDataAsync<List<CategoryResponse>>(CACHE_KEY_CHILDREN);
+                if (cachedData != null) return cachedData;
+            }
+
             var query = _context.Categories
                 .Include(c => c.ParentCategory)
                 .Where(c => c.ParentId != null && c.DeletedAt == null)
@@ -206,7 +248,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 query = query.Where(c => c.Name.Contains(searchQuery.Trim()));
             }
 
-            return await query
+            var result = await query
                 .Select(c => new CategoryResponse
                 {
                     Id = c.Id,
@@ -217,10 +259,23 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     ParentName = c.ParentCategory != null ? c.ParentCategory.Name : null,
                     CreatedAt = c.CreatedAt
                 }).ToListAsync();
+
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                await _cacheService.SetDataAsync(CACHE_KEY_CHILDREN, result, TimeSpan.FromHours(2));
+            }
+
+            return result;
         }
 
         public async Task<List<CategoryResponse>> GetCategoryTreeAsync()
         {
+            var cachedTree = await _cacheService.GetDataAsync<List<CategoryResponse>>(CACHE_KEY_TREE);
+            if (cachedTree != null)
+            {
+                return cachedTree;
+            }
+
             var parentCategories = await _context.Categories
                 .Where(c => c.ParentId == null && c.DeletedAt == null)
                 .Include(c => c.SubCategories.Where(sub => sub.DeletedAt == null))
@@ -228,7 +283,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            return parentCategories.Select(parent => new CategoryResponse
+            var result = parentCategories.Select(parent => new CategoryResponse
             {
                 Id = parent.Id,
                 Name = parent.Name,
@@ -247,6 +302,10 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     CreatedAt = child.CreatedAt
                 }).OrderBy(child => child.Name).ToList()
             }).ToList();
+
+            await _cacheService.SetDataAsync(CACHE_KEY_TREE, result, TimeSpan.FromHours(2));
+
+            return result;
         }
     }
 }

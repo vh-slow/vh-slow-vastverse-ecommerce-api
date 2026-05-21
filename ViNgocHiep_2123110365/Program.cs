@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using System.Threading.RateLimiting;
 using ViNgocHiep_2123110365.API.Middlewares;
 using ViNgocHiep_2123110365.API.Services;
 using ViNgocHiep_2123110365.Data;
@@ -52,13 +54,66 @@ namespace ViNgocHiep_2123110365.API
                 };
             });
 
+            // CORS config
+            var corsPolicy = "AllowFrontend";
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy(corsPolicy, policy =>
+                {
+                    policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+                          .AllowAnyHeader()
+                          .AllowAnyMethod()
+                          .AllowCredentials();
+                });
+            });
+
+            // RATE LIMITING (Anti Spam/DDoS API)
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: partition => new FixedWindowRateLimiterOptions
+                        {
+                            AutoReplenishment = true,
+                            PermitLimit = 100,
+                            QueueLimit = 0,
+                            Window = TimeSpan.FromMinutes(1)
+                        }));
+
+                options.AddFixedWindowLimiter("EmailSpamPolicy", opt =>
+                {
+                    opt.PermitLimit = 1;
+                    opt.Window = TimeSpan.FromMinutes(1);
+                    opt.QueueLimit = 0;
+                });
+
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = async (context, token) =>
+                {
+                    context.HttpContext.Response.StatusCode = 429;
+                    context.HttpContext.Response.ContentType = "application/json";
+                    await context.HttpContext.Response.WriteAsync(
+                        "{\"statusCode\": 429, \"message\": \"Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.\"}"
+                    );
+                };
+            });
+
             builder.Services.AddControllers();
-
             builder.Services.AddEndpointsApiExplorer();
-
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
             builder.Services.AddMemoryCache();
+
+            var redisConnection = builder.Configuration.GetConnectionString("RedisConnection")
+                ?? "localhost:6379";
+
+            builder.Services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = redisConnection;
+                options.InstanceName = "TTTN_";
+            });
 
             // Swagger
             builder.Services.AddSwaggerGen(options =>
@@ -108,7 +163,6 @@ namespace ViNgocHiep_2123110365.API
                 }
             }
 
-            // register Middleware 
             app.UseMiddleware<GlobalExceptionMiddleware>();
 
             if (app.Environment.IsDevelopment())
@@ -122,6 +176,9 @@ namespace ViNgocHiep_2123110365.API
 
             app.UseHttpsRedirection();
             app.UseStaticFiles();
+
+            app.UseCors(corsPolicy);
+            app.UseRateLimiter();
 
             app.UseAuthentication();
             app.UseAuthorization();

@@ -16,6 +16,12 @@ namespace ViNgocHiep_2123110365.Services.DTOs.Requests.Orders
         [Required] public string Ward { get; set; } = string.Empty;
         [Required] public string StreetDetail { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Thiếu mã Quận/Huyện để tính phí vận chuyển")]
+        public int ToDistrictId { get; set; }
+
+        [Required(ErrorMessage = "Thiếu mã Phường/Xã để tính phí vận chuyển")]
+        public string ToWardCode { get; set; } = string.Empty;
+
         [Required(ErrorMessage = "Vui lòng chọn phương thức thanh toán")]
         public PaymentMethod PaymentMethod { get; set; }
 

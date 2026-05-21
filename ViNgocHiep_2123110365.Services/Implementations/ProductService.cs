@@ -7,6 +7,7 @@ using ViNgocHiep_2123110365.Data.Enums;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Products;
 using ViNgocHiep_2123110365.Services.DTOs.Responses.Base;
 using ViNgocHiep_2123110365.Services.DTOs.Responses.Products;
+using ViNgocHiep_2123110365.Services.DTOs.Responses.Specifications;
 using ViNgocHiep_2123110365.Services.Exceptions;
 using ViNgocHiep_2123110365.Services.Helpers;
 using ViNgocHiep_2123110365.Services.Interfaces;
@@ -17,11 +18,72 @@ namespace ViNgocHiep_2123110365.Services.Implementations
     {
         private readonly ApplicationDbContext _context;
         private readonly IMemoryCache _cache;
+        private readonly ICacheService _cacheService;
 
-        public ProductService(ApplicationDbContext context, IMemoryCache cache)
+        private const string CACHE_KEY_PRODUCT_DETAIL_PREFIX = "ProductDetail_";
+        private const string CACHE_KEY_ALL_PRODUCT_NAMES = "AllActiveProductNames";
+
+        public ProductService(ApplicationDbContext context, IMemoryCache cache, ICacheService cacheService)
         {
             _context = context;
             _cache = cache;
+            _cacheService = cacheService;
+        }
+
+        public async Task<ProductDetailResponse> GetProductDetailForClientAsync(string slug)
+        {
+            string cacheKey = $"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{slug}";
+
+            var cachedProduct = await _cacheService.GetDataAsync<ProductDetailResponse>(cacheKey);
+            if (cachedProduct != null)
+            {
+                return cachedProduct;
+            }
+
+            var product = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.ProductImages)
+                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
+                .Include(p => p.ProductSpecValues).ThenInclude(psv => psv.Specification)
+                .Where(p => p.Slug == slug && p.DeletedAt == null && p.Status == 1)
+                .AsNoTracking()
+                .FirstOrDefaultAsync();
+
+            if (product == null)
+                throw new NotFoundException("Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.");
+
+            var result = new ProductDetailResponse
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Slug = product.Slug,
+                Description = product.Description,
+                CategoryName = product.Category?.Name ?? "N/A",
+                Images = product.ProductImages
+                            .OrderByDescending(i => i.IsMain)
+                            .Select(i => i.ImageUrl)
+                            .Where(url => !string.IsNullOrEmpty(url))
+                            .Cast<string>()
+                            .ToList(),
+                Variants = product.ProductVariants.Select(v => new VariantResponseDto
+                {
+                    Id = v.Id,
+                    Sku = v.Sku,
+                    VariantName = v.VariantName,
+                    Price = v.Price,
+                    StockQuantity = v.StockQuantity
+                }).ToList(),
+                Specifications = product.ProductSpecValues.Select(psv => new ProductSpecResponse
+                {
+                    SpecificationId = psv.SpecificationId,
+                    SpecificationName = psv.Specification.Name,
+                    Value = psv.Value
+                }).ToList()
+            };
+
+            await _cacheService.SetDataAsync(cacheKey, result, TimeSpan.FromMinutes(60));
+
+            return result;
         }
 
         public async Task<List<string>> GetSearchSuggestionsAsync(string searchQuery, int limit = 5)
@@ -30,8 +92,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             var queryNormalized = StringHelper.RemoveDiacritics(searchQuery);
 
-            const string cacheKey = "AllActiveProductNames";
-            if (!_cache.TryGetValue(cacheKey, out List<string>? productNames))
+            if (!_cache.TryGetValue(CACHE_KEY_ALL_PRODUCT_NAMES, out List<string>? productNames))
             {
                 productNames = await _context.Products
                     .Where(p => p.Status == 1 && p.DeletedAt == null)
@@ -39,7 +100,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     .AsNoTracking()
                     .ToListAsync();
 
-                _cache.Set(cacheKey, productNames, TimeSpan.FromMinutes(30));
+                _cache.Set(CACHE_KEY_ALL_PRODUCT_NAMES, productNames, TimeSpan.FromMinutes(30));
             }
 
             if (productNames == null || !productNames.Any()) return new List<string>();
@@ -125,6 +186,59 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             return new PagedResponse<ProductResponse>(responseData, filter.PageNumber, filter.PageSize, totalRecords);
         }
 
+        public async Task<PriceRangeResponse> GetProductPriceRangeAsync(ClientProductFilter filter)
+        {
+            var query = _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
+                .Where(p => p.DeletedAt == null && p.Status == 1)
+                .AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
+            {
+                var exactMatchQuery = query.Where(p => p.Name.Contains(filter.SearchQuery));
+
+                if (await exactMatchQuery.AnyAsync())
+                {
+                    query = exactMatchQuery;
+                }
+                else
+                {
+                    var suggestedNames = await GetSearchSuggestionsAsync(filter.SearchQuery, 10);
+                    if (suggestedNames.Any())
+                    {
+                        query = query.Where(p => suggestedNames.Contains(p.Name));
+                    }
+                    else
+                    {
+                        query = query.Where(p => false);
+                    }
+                }
+            }
+
+            if (filter.CategorySlugs != null && filter.CategorySlugs.Any())
+            {
+                query = query.Where(p => p.Category != null && filter.CategorySlugs.Contains(p.Category.Slug));
+            }
+
+            var variantsQuery = query.SelectMany(p => p.ProductVariants.Where(v => v.DeletedAt == null));
+
+            decimal minPrice = 0;
+            decimal maxPrice = 0;
+
+            if (await variantsQuery.AnyAsync())
+            {
+                minPrice = await variantsQuery.MinAsync(v => v.Price);
+                maxPrice = await variantsQuery.MaxAsync(v => v.Price);
+            }
+
+            return new PriceRangeResponse
+            {
+                MinPrice = minPrice,
+                MaxPrice = maxPrice
+            };
+        }
+
         public async Task<PagedResponse<ProductResponse>> GetProductsForAdminAsync(AdminProductFilter filter)
         {
             var query = _context.Products
@@ -185,6 +299,35 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     StockQuantity = v.StockQuantity
                 }).ToList()
             }).ToList();
+        }
+
+        public async Task<ProductResponse> GetProductByIdAsync(int id)
+        {
+            var product = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.ProductImages)
+                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
+                .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
+
+            if (product == null) throw new NotFoundException("Product", id);
+
+            return new ProductResponse
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Slug = product.Slug,
+                CategoryName = product.Category?.Name ?? "",
+                MainImageUrl = product.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl,
+                Status = product.Status,
+                Variants = product.ProductVariants.Select(v => new VariantResponseDto
+                {
+                    Id = v.Id,
+                    Sku = v.Sku,
+                    VariantName = v.VariantName,
+                    Price = v.Price,
+                    StockQuantity = v.StockQuantity
+                }).ToList()
+            };
         }
 
         public async Task<ProductResponse> CreateProductAsync(ProductCreateRequest request, Guid currentUserId)
@@ -254,7 +397,6 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 }
 
                 await _context.SaveChangesAsync();
-
                 await transaction.CommitAsync();
 
                 return new ProductResponse
@@ -272,35 +414,6 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             }
         }
 
-        public async Task<ProductResponse> GetProductByIdAsync(int id)
-        {
-            var product = await _context.Products
-                .Include(p => p.Category)
-                .Include(p => p.ProductImages)
-                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
-                .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
-
-            if (product == null) throw new NotFoundException("Product", id);
-
-            return new ProductResponse
-            {
-                Id = product.Id,
-                Name = product.Name,
-                Slug = product.Slug,
-                CategoryName = product.Category?.Name ?? "",
-                MainImageUrl = product.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl,
-                Status = product.Status,
-                Variants = product.ProductVariants.Select(v => new VariantResponseDto
-                {
-                    Id = v.Id,
-                    Sku = v.Sku,
-                    VariantName = v.VariantName,
-                    Price = v.Price,
-                    StockQuantity = v.StockQuantity
-                }).ToList()
-            };
-        }
-
         public async Task<bool> UpdateProductAsync(int id, ProductUpdateRequest request)
         {
             var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
@@ -308,6 +421,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             var categoryExists = await _context.Categories.AnyAsync(c => c.Id == request.CategoryId && c.DeletedAt == null);
             if (!categoryExists) throw new BadRequestException("Danh mục không tồn tại.");
+
+            string oldSlug = product.Slug;
 
             if (product.Name != request.Name)
             {
@@ -330,6 +445,13 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             _context.Products.Update(product);
             await _context.SaveChangesAsync();
+
+            await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{oldSlug}");
+            if (oldSlug != product.Slug)
+            {
+                await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
+            }
+
             return true;
         }
 
@@ -350,6 +472,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             _context.Products.Update(product);
             await _context.SaveChangesAsync();
+
+            await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
+
             return true;
         }
 
@@ -387,62 +512,40 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             {
                 _context.ProductImages.AddRange(productImagesToSave);
                 await _context.SaveChangesAsync();
+
+                await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
             }
 
             return uploadedUrls;
         }
-
-        public async Task<PriceRangeResponse> GetProductPriceRangeAsync(ClientProductFilter filter)
+        public async Task<bool> RestoreProductAsync(int id)
         {
-            var query = _context.Products
-                .Include(p => p.Category)
-                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
-                .Where(p => p.DeletedAt == null && p.Status == 1)
-                .AsNoTracking();
+            var product = await _context.Products
+                .Include(p => p.ProductVariants)
+                .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt != null);
 
-            if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
+            if (product == null) throw new NotFoundException("Không tìm thấy sản phẩm trong thùng rác.");
+
+            var isCategoryAlive = await _context.Categories.AnyAsync(c => c.Id == product.CategoryId && c.DeletedAt == null);
+            if (!isCategoryAlive)
+                throw new BadRequestException("Danh mục chứa sản phẩm này đang nằm trong thùng rác. Vui lòng khôi phục danh mục trước.");
+
+            product.DeletedAt = null;
+
+            foreach (var variant in product.ProductVariants)
             {
-                var exactMatchQuery = query.Where(p => p.Name.Contains(filter.SearchQuery));
-
-                if (await exactMatchQuery.AnyAsync())
+                if (variant.DeletedAt != null)
                 {
-                    query = exactMatchQuery;
-                }
-                else
-                {
-                    var suggestedNames = await GetSearchSuggestionsAsync(filter.SearchQuery, 10);
-                    if (suggestedNames.Any())
-                    {
-                        query = query.Where(p => suggestedNames.Contains(p.Name));
-                    }
-                    else
-                    {
-                        query = query.Where(p => false);
-                    }
+                    variant.DeletedAt = null;
                 }
             }
 
-            if (filter.CategorySlugs != null && filter.CategorySlugs.Any())
-            {
-                query = query.Where(p => p.Category != null && filter.CategorySlugs.Contains(p.Category.Slug));
-            }
+            _context.Products.Update(product);
+            await _context.SaveChangesAsync();
 
-            var variantsQuery = query.SelectMany(p => p.ProductVariants.Where(v => v.DeletedAt == null));
+            await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
 
-            decimal minPrice = 0;
-            decimal maxPrice = 0;
-
-            if (await variantsQuery.AnyAsync())
-            {
-                minPrice = await variantsQuery.MinAsync(v => v.Price);
-                maxPrice = await variantsQuery.MaxAsync(v => v.Price);
-            }
-
-            return new PriceRangeResponse
-            {
-                MinPrice = minPrice,
-                MaxPrice = maxPrice
-            };
+            return true;
         }
     }
 }

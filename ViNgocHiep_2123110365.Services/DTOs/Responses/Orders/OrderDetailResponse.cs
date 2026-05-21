@@ -7,7 +7,7 @@
         public string ShippingAddress { get; set; } = string.Empty;
         public string PaymentMethod { get; set; } = string.Empty;
 
-        public List<OrderItemDto> Items { get; set; } = new List<OrderItemDto>();
+        public new List<OrderItemDto> Items { get; set; } = new List<OrderItemDto>();
     }
 
     public class OrderItemDto

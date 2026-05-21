@@ -48,6 +48,8 @@ namespace ViNgocHiep_2123110365.Data.Context
         public DbSet<ProductView> ProductViews { get; set; }
 
         public DbSet<TeamMember> TeamMembers { get; set; }
+
+        public DbSet<Warehouse> Warehouses { get; set; }
         #endregion
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

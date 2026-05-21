@@ -5,6 +5,7 @@ using ViNgocHiep_2123110365.Data.Entities;
 using ViNgocHiep_2123110365.Data.Enums;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Base;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Orders;
+using ViNgocHiep_2123110365.Services.DTOs.Requests.Shipping;
 using ViNgocHiep_2123110365.Services.DTOs.Responses.Base;
 using ViNgocHiep_2123110365.Services.DTOs.Responses.Orders;
 using ViNgocHiep_2123110365.Services.Exceptions;
@@ -15,10 +16,12 @@ namespace ViNgocHiep_2123110365.Services.Implementations
     public class OrderService : IOrderService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IShippingService _shippingService;
 
-        public OrderService(ApplicationDbContext context)
+        public OrderService(ApplicationDbContext context, IShippingService shippingService)
         {
             _context = context;
+            _shippingService = shippingService;
         }
 
         public async Task<OrderResponse> CreateOrderAsync(CheckoutRequest request, Guid currentUserId)
@@ -31,6 +34,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 var orderItemsToSave = new List<OrderItem>();
                 var inventoryLogsToSave = new List<InventoryTransaction>();
                 var variantIdsToBuy = new List<int>();
+
+                var shippingItems = new List<ShippingItemRequest>();
 
                 foreach (var item in request.Items)
                 {
@@ -70,6 +75,12 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                         CreatedBy = currentUserId,
                         CreatedAt = DateTime.UtcNow
                     });
+
+                    shippingItems.Add(new ShippingItemRequest
+                    {
+                        ProductVariantId = variant.Id,
+                        Quantity = item.Quantity
+                    });
                 }
 
                 var addressSnapshotInfo = new
@@ -83,7 +94,15 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 };
                 string addressJson = JsonSerializer.Serialize(addressSnapshotInfo);
 
-                decimal shippingFee = 30000;
+                var shippingResponse = await _shippingService.CalculateFeeAsync(new ShippingFeeRequest
+                {
+                    ToDistrictId = request.ToDistrictId,
+                    ToWardCode = request.ToWardCode,
+                    Items = shippingItems
+                });
+
+                decimal shippingFee = shippingResponse.TotalShippingFee;
+
                 var newOrder = new Order
                 {
                     OrderCode = GenerateOrderCode(),
@@ -251,36 +270,52 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<CheckoutSummaryResponse> GetCheckoutSummaryAsync(CheckoutSummaryRequest request, Guid currentUserId)
         {
-            var selectedCartItems = await _context.CartItems
-                .Include(ci => ci.ProductVariant)
-                .ThenInclude(pv => pv!.Product)
-                .Where(ci => ci.Cart!.UserId == currentUserId && request.CartItemIds.Contains(ci.Id))
-                .ToListAsync();
-
-            if (!selectedCartItems.Any())
-                throw new BadRequestException("Không tìm thấy sản phẩm nào được chọn trong giỏ hàng.");
-
             decimal subtotal = 0;
             var itemsResponse = new List<OrderItemDto>();
+            var shippingItems = new List<ShippingItemRequest>();
 
-            foreach (var item in selectedCartItems)
+            foreach (var item in request.Items)
             {
-                if (item.Quantity > item.ProductVariant!.StockQuantity)
-                    throw new BadRequestException($"Sản phẩm {item.ProductVariant.Product!.Name} chỉ còn {item.ProductVariant.StockQuantity} cái, không đủ để thanh toán.");
+                var variant = await _context.ProductVariants
+                    .Include(pv => pv.Product)
+                    .FirstOrDefaultAsync(pv => pv.Id == item.ProductVariantId && pv.DeletedAt == null);
 
-                decimal itemTotal = item.Quantity * item.ProductVariant.Price;
+                if (variant == null)
+                    throw new BadRequestException($"Sản phẩm với mã {item.ProductVariantId} không tồn tại.");
+
+                if (item.Quantity > variant.StockQuantity)
+                    throw new BadRequestException($"Sản phẩm '{variant.Product!.Name} - {variant.VariantName}' chỉ còn {variant.StockQuantity} cái, không đủ để thanh toán.");
+
+                decimal itemTotal = item.Quantity * variant.Price;
                 subtotal += itemTotal;
 
                 itemsResponse.Add(new OrderItemDto
                 {
-                    ProductVariantId = item.ProductVariantId,
-                    ProductName = $"{item.ProductVariant.Product!.Name} - {item.ProductVariant.VariantName}",
-                    Price = item.ProductVariant.Price,
+                    ProductVariantId = variant.Id,
+                    ProductName = $"{variant.Product!.Name} - {variant.VariantName}",
+                    Price = variant.Price,
+                    Quantity = item.Quantity
+                });
+
+                shippingItems.Add(new ShippingItemRequest
+                {
+                    ProductVariantId = variant.Id,
                     Quantity = item.Quantity
                 });
             }
 
-            decimal shippingFee = 30000;
+            decimal shippingFee = 0;
+
+            if (request.ToDistrictId > 0 && !string.IsNullOrEmpty(request.ToWardCode))
+            {
+                var shippingResponse = await _shippingService.CalculateFeeAsync(new ShippingFeeRequest
+                {
+                    ToDistrictId = request.ToDistrictId,
+                    ToWardCode = request.ToWardCode,
+                    Items = shippingItems
+                });
+                shippingFee = shippingResponse.TotalShippingFee;
+            }
 
             return new CheckoutSummaryResponse
             {

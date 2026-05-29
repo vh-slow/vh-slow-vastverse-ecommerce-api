@@ -1,12 +1,7 @@
 ﻿namespace ViNgocHiep_2123110365.Services.DTOs.Responses.Orders
 {
-    public class AdminOrderDetailResponse : OrderResponse
+    public class AdminOrderDetailResponse : OrderDetailResponse
     {
-        public string ReceiverName { get; set; } = string.Empty;
-        public string ReceiverPhone { get; set; } = string.Empty;
-        public string ShippingAddress { get; set; } = string.Empty;
-        public string PaymentMethod { get; set; } = string.Empty;
-
         public OrderUserDto CustomerAccount { get; set; } = new OrderUserDto();
     }
 

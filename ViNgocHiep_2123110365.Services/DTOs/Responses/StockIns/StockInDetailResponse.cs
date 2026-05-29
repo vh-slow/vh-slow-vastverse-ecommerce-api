@@ -10,6 +10,7 @@
         public int ProductVariantId { get; set; }
         public string Sku { get; set; } = string.Empty;
         public string ProductName { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public int Quantity { get; set; }
         public decimal ImportPrice { get; set; }
         public decimal Subtotal => Quantity * ImportPrice;

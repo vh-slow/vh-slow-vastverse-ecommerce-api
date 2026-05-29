@@ -41,6 +41,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 {
                     var variant = await _context.ProductVariants
                         .Include(v => v.Product)
+                            .ThenInclude(p => p!.ProductImages)
                         .FirstOrDefaultAsync(v => v.Id == item.ProductVariantId && v.DeletedAt == null);
 
                     if (variant == null)
@@ -51,6 +52,10 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
                     string snapshotName = $"{variant.Product.Name} - {variant.VariantName}";
                     decimal snapshotPrice = variant.Price;
+                    string snapshotSku = variant.Sku;
+                    string snapshotImage = variant.ImageUrl
+                                           ?? variant.Product.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl
+                                           ?? string.Empty;
 
                     totalItemsAmount += snapshotPrice * item.Quantity;
                     variantIdsToBuy.Add(variant.Id);
@@ -63,6 +68,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                         Quantity = item.Quantity,
                         PriceSnapshot = snapshotPrice,
                         NameSnapshot = snapshotName,
+                        SkuSnapshot = snapshotSku,
+                        ImageSnapshot = snapshotImage,
                         CreatedAt = DateTime.UtcNow
                     });
 
@@ -199,12 +206,11 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     Items = o.OrderItems.Select(oi => new OrderItemDto
                     {
                         ProductVariantId = oi.ProductVariantId,
+                        Sku = oi.SkuSnapshot,
                         ProductName = oi.NameSnapshot,
                         Price = oi.PriceSnapshot,
                         Quantity = oi.Quantity,
-                        ImageUrl = oi.ProductVariant!.ImageUrl
-                                   ?? oi.ProductVariant.Product!.ProductImages.FirstOrDefault(img => img.IsMain)!.ImageUrl
-                                   ?? ""
+                        ImageUrl = oi.ImageSnapshot
                     }).ToList()
                 })
                 .ToListAsync();
@@ -216,10 +222,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
         {
             var order = await _context.Orders
                 .Include(o => o.OrderItems)
-                    .ThenInclude(oi => oi.ProductVariant)
-                        .ThenInclude(pv => pv!.Product)
-                            .ThenInclude(p => p!.ProductImages)
                 .Include(o => o.Payments)
+                .Include(o => o.OrderStatusHistories)
+                    .ThenInclude(h => h.User)
                 .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == currentUserId);
 
             if (order == null)
@@ -242,6 +247,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 catch { }
             }
 
+            var payment = order.Payments.FirstOrDefault();
+
             return new OrderDetailResponse
             {
                 Id = order.Id,
@@ -253,17 +260,30 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 ReceiverName = receiverName,
                 ReceiverPhone = receiverPhone,
                 ShippingAddress = fullAddress,
-                PaymentMethod = order.Payments.FirstOrDefault()?.Method.ToString() ?? "N/A",
+
+                PaymentMethod = payment?.Method.ToString() ?? "N/A",
+                PaymentStatus = payment?.Status.ToString() ?? "N/A",
+                TransactionCode = payment?.TransactionCode,
 
                 Items = order.OrderItems.Select(oi => new OrderItemDto
                 {
                     ProductVariantId = oi.ProductVariantId,
+                    Sku = oi.SkuSnapshot,
                     ProductName = oi.NameSnapshot,
                     Price = oi.PriceSnapshot,
                     Quantity = oi.Quantity,
-                    ImageUrl = oi.ProductVariant?.ImageUrl
-                               ?? oi.ProductVariant?.Product?.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl
-                               ?? ""
+                    ImageUrl = oi.ImageSnapshot
+                }).ToList(),
+
+                StatusHistories = order.OrderStatusHistories.OrderByDescending(h => h.CreatedAt).Select(h => new OrderStatusHistoryResponse
+                {
+                    OldStatus = h.OldStatus.ToString(),
+                    NewStatus = h.NewStatus.ToString(),
+                    Note = h.Note,
+                    ChangedByName = h.ChangedBy == Guid.Empty
+                                    ? "Hệ thống tự động"
+                                    : (h.User != null ? h.User.Name : "Unknown"),
+                    CreatedAt = h.CreatedAt
                 }).ToList()
             };
         }
@@ -292,9 +312,11 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 itemsResponse.Add(new OrderItemDto
                 {
                     ProductVariantId = variant.Id,
+                    Sku = variant.Sku,
                     ProductName = $"{variant.Product!.Name} - {variant.VariantName}",
                     Price = variant.Price,
-                    Quantity = item.Quantity
+                    Quantity = item.Quantity,
+                    ImageUrl = variant.ImageUrl ?? ""
                 });
 
                 shippingItems.Add(new ShippingItemRequest
@@ -470,10 +492,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             var order = await _context.Orders
                 .Include(o => o.User)
                 .Include(o => o.OrderItems)
-                    .ThenInclude(oi => oi.ProductVariant)
-                        .ThenInclude(pv => pv!.Product)
-                            .ThenInclude(p => p!.ProductImages)
                 .Include(o => o.Payments)
+                .Include(o => o.OrderStatusHistories)
+                    .ThenInclude(h => h.User)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
 
             if (order == null)
@@ -496,6 +517,8 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 catch { }
             }
 
+            var payment = order.Payments.FirstOrDefault();
+
             return new AdminOrderDetailResponse
             {
                 Id = order.Id,
@@ -507,7 +530,9 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 ReceiverName = receiverName,
                 ReceiverPhone = receiverPhone,
                 ShippingAddress = fullAddress,
-                PaymentMethod = order.Payments.FirstOrDefault()?.Method.ToString() ?? "N/A",
+                PaymentMethod = payment?.Method.ToString() ?? "N/A",
+                PaymentStatus = payment?.Status.ToString() ?? "N/A",
+                TransactionCode = payment?.TransactionCode,
 
                 CustomerAccount = new OrderUserDto
                 {
@@ -521,12 +546,22 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 Items = order.OrderItems.Select(oi => new OrderItemDto
                 {
                     ProductVariantId = oi.ProductVariantId,
+                    Sku = oi.SkuSnapshot,
                     ProductName = oi.NameSnapshot,
                     Price = oi.PriceSnapshot,
                     Quantity = oi.Quantity,
-                    ImageUrl = oi.ProductVariant?.ImageUrl
-                               ?? oi.ProductVariant?.Product?.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl
-                               ?? ""
+                    ImageUrl = oi.ImageSnapshot
+                }).ToList(),
+
+                StatusHistories = order.OrderStatusHistories.OrderByDescending(h => h.CreatedAt).Select(h => new OrderStatusHistoryResponse
+                {
+                    OldStatus = h.OldStatus.ToString(),
+                    NewStatus = h.NewStatus.ToString(),
+                    Note = h.Note,
+                    ChangedByName = h.ChangedBy == Guid.Empty
+                                    ? "Hệ thống tự động"
+                                    : (h.User != null ? h.User.Name : "Unknown"),
+                    CreatedAt = h.CreatedAt
                 }).ToList()
             };
         }

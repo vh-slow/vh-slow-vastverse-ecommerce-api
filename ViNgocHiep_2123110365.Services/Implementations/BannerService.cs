@@ -22,7 +22,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<PagedResponse<BannerResponse>> GetBannersForAdminAsync(BannerFilter filter)
         {
-            var query = _context.Banners.AsNoTracking();
+            var query = _context.Banners.IgnoreQueryFilters().AsNoTracking();
 
             if (filter.IsDeleted) query = query.Where(b => b.DeletedAt != null);
             else query = query.Where(b => b.DeletedAt == null);

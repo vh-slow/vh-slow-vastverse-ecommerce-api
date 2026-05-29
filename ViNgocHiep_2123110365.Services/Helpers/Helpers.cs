@@ -33,5 +33,36 @@ namespace ViNgocHiep_2123110365.Services.Helpers
 
             return $"/uploads/{folderName}/{fileName}";
         }
+
+        public static bool DeleteFile(string fileUrl)
+        {
+            if (string.IsNullOrEmpty(fileUrl)) return false;
+
+            try
+            {
+                var relativePath = fileUrl.TrimStart('/');
+
+                relativePath = relativePath.Replace("/", Path.DirectorySeparatorChar.ToString());
+
+                var physicalPath = Path.Combine(
+                    Directory.GetCurrentDirectory(),
+                    "wwwroot",
+                    relativePath
+                );
+
+                if (File.Exists(physicalPath))
+                {
+                    File.Delete(physicalPath);
+                    return true;
+                }
+
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FileHelper] Lỗi khi xóa file {fileUrl}: {ex.Message}");
+                return false;
+            }
+        }
     }
 }

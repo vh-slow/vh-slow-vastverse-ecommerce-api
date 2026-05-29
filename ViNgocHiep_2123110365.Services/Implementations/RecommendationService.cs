@@ -82,17 +82,19 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     .Where(pv => pv.UserId == userId.Value)
                     .OrderByDescending(pv => pv.ViewedAt)
                     .Select(pv => pv.ProductId)
+                    .Distinct()
                     .Take(15)
                     .ToListAsync();
             }
             else if (request.RecentlyViewedProductIds != null && request.RecentlyViewedProductIds.Any())
             {
-                targetProductIds = request.RecentlyViewedProductIds;
+                targetProductIds = request.RecentlyViewedProductIds.Distinct().Take(15).ToList();
             }
 
-            var query = _context.Products
-                .Include(p => p.Category)
-                .Include(p => p.ProductVariants)
+            var recommendedProducts = new List<ProductRecommendResponse>();
+            int remainingLimit = request.Limit;
+
+            var baseQuery = _context.Products
                 .Where(p => p.DeletedAt == null && p.Status == 1);
 
             if (targetProductIds.Any())
@@ -103,29 +105,79 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     .Distinct()
                     .ToListAsync();
 
-                query = query.Where(p => preferredCategoryIds.Contains(p.CategoryId) && !targetProductIds.Contains(p.Id));
+                var relatedProducts = await baseQuery
+                    .Where(p => preferredCategoryIds.Contains(p.CategoryId) && !targetProductIds.Contains(p.Id))
+                    .OrderByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => (int?)oi.Quantity) ?? 0)
+                    .Take(remainingLimit)
+                    .Select(p => new ProductRecommendResponse
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        Slug = p.Slug,
+                        MinPrice = p.ProductVariants.Where(v => v.DeletedAt == null).Min(v => (decimal?)v.Price) ?? 0,
+                        MainImage = p.ProductImages.FirstOrDefault(img => img.IsMain) != null
+                                    ? p.ProductImages.FirstOrDefault(img => img.IsMain)!.ImageUrl
+                                    : "",
+                        CategoryName = p.Category != null ? p.Category.Name : "Uncategorized",
+                        TotalSales = p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity)
+                    })
+                    .ToListAsync();
 
-                query = query.OrderByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity));
+                recommendedProducts.AddRange(relatedProducts);
+                remainingLimit -= relatedProducts.Count;
             }
-            else
+
+            if (remainingLimit > 0 && targetProductIds.Any())
             {
-                query = query.OrderByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity));
+                var alreadyRecommendedIds = recommendedProducts.Select(r => r.Id).ToList();
+
+                var viewedProducts = await baseQuery
+                    .Where(p => targetProductIds.Contains(p.Id) && !alreadyRecommendedIds.Contains(p.Id))
+                    .Take(remainingLimit)
+                    .Select(p => new ProductRecommendResponse
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        Slug = p.Slug,
+                        MinPrice = p.ProductVariants.Where(v => v.DeletedAt == null).Min(v => (decimal?)v.Price) ?? 0,
+                        MainImage = p.ProductImages.FirstOrDefault(img => img.IsMain) != null
+                                    ? p.ProductImages.FirstOrDefault(img => img.IsMain)!.ImageUrl
+                                    : "",
+                        CategoryName = p.Category != null ? p.Category.Name : "Uncategorized",
+                        TotalSales = p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity)
+                    })
+                    .ToListAsync();
+
+                recommendedProducts.AddRange(viewedProducts);
+                remainingLimit -= viewedProducts.Count;
             }
 
-            var finalProducts = await query.Take(request.Limit).ToListAsync();
-
-            return finalProducts.Select(p => new ProductRecommendResponse
+            if (remainingLimit > 0)
             {
-                Id = p.Id,
-                Name = p.Name,
-                Slug = p.Slug,
-                MinPrice = p.ProductVariants.Where(v => v.DeletedAt == null).Any()
-                           ? p.ProductVariants.Where(v => v.DeletedAt == null).Min(v => v.Price)
-                           : 0,
-                MainImage = p.ProductVariants.SelectMany(v => v.Product!.ProductImages).FirstOrDefault(img => img.IsMain)?.ImageUrl ?? "",
-                CategoryName = p.Category?.Name ?? "Uncategorized",
-                TotalSales = p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity)
-            }).ToList();
+                var alreadyRecommendedIds = recommendedProducts.Select(r => r.Id).ToList();
+
+                var fillProducts = await baseQuery
+                    .Where(p => !alreadyRecommendedIds.Contains(p.Id))
+                    .OrderByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => (int?)oi.Quantity) ?? 0)
+                    .Take(remainingLimit)
+                    .Select(p => new ProductRecommendResponse
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        Slug = p.Slug,
+                        MinPrice = p.ProductVariants.Where(v => v.DeletedAt == null).Min(v => (decimal?)v.Price) ?? 0,
+                        MainImage = p.ProductImages.FirstOrDefault(img => img.IsMain) != null
+                                    ? p.ProductImages.FirstOrDefault(img => img.IsMain)!.ImageUrl
+                                    : "",
+                        CategoryName = p.Category != null ? p.Category.Name : "Uncategorized",
+                        TotalSales = p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => oi.Quantity)
+                    })
+                    .ToListAsync();
+
+                recommendedProducts.AddRange(fillProducts);
+            }
+
+            return recommendedProducts;
         }
     }
 }

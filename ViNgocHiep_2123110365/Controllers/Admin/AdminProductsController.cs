@@ -4,6 +4,7 @@ using System.Security.Claims;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Base;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Products;
 using ViNgocHiep_2123110365.Services.Exceptions;
+using ViNgocHiep_2123110365.Services.Helpers;
 using ViNgocHiep_2123110365.Services.Interfaces;
 
 namespace ViNgocHiep_2123110365.API.Controllers.Admin
@@ -47,6 +48,33 @@ namespace ViNgocHiep_2123110365.API.Controllers.Admin
                 StatusCode = 200,
                 Message = "Thêm mới sản phẩm và khởi tạo tồn kho thành công",
                 Data = result
+            });
+        }
+
+        [HttpPost("upload-temp-variant")]
+        public async Task<IActionResult> UploadTempVariantImage([FromForm] UploadTempVariantImageRequest request)
+        {
+            if (request.File == null || request.File.Length == 0)
+            {
+                return BadRequest(new { StatusCode = 400, Message = "Tập tin hình ảnh không hợp lệ." });
+            }
+
+            string? imageUrl = await FileHelper.UploadFileAsync(request.File, "variants");
+
+            if (string.IsNullOrEmpty(imageUrl))
+            {
+                return StatusCode(500, new { StatusCode = 500, Message = "Đã xảy ra lỗi trong quá trình lưu trữ hình ảnh lên máy chủ." });
+            }
+
+            return Ok(new
+            {
+                StatusCode = 200,
+                Message = "Tải lên hình ảnh tạm thời thành công",
+                Data = new
+                {
+                    TempId = request.TempId,
+                    Url = imageUrl
+                }
             });
         }
 

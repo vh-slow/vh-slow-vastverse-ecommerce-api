@@ -86,6 +86,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 Name = user.Name,
                 Email = user.Email,
                 Role = user.Role.Name,
+                Avatar = user.Avatar,
                 Token = GenerateJwtToken(user, user.Role.Name)
             };
         }

@@ -21,7 +21,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<PagedResponse<TeamMemberResponse>> GetTeamMembersForAdminAsync(TeamMemberFilter filter)
         {
-            var query = _context.TeamMembers.AsNoTracking();
+            var query = _context.TeamMembers.IgnoreQueryFilters().AsNoTracking();
 
             if (filter.IsDeleted) query = query.Where(t => t.DeletedAt != null);
             else query = query.Where(t => t.DeletedAt == null);
@@ -57,7 +57,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<TeamMemberResponse> GetTeamMemberByIdAsync(int id)
         {
-            var member = await _context.TeamMembers.FirstOrDefaultAsync(t => t.Id == id);
+            var member = await _context.TeamMembers.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == id);
             if (member == null) throw new NotFoundException("Thành viên không tồn tại.");
 
             return new TeamMemberResponse
@@ -128,7 +128,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<bool> RestoreTeamMemberAsync(int id)
         {
-            var member = await _context.TeamMembers.FirstOrDefaultAsync(t => t.Id == id && t.DeletedAt != null);
+            var member = await _context.TeamMembers.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == id);
             if (member == null) throw new NotFoundException("Không tìm thấy thành viên trong thùng rác.");
 
             member.DeletedAt = null;

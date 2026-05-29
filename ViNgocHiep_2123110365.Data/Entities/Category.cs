@@ -1,4 +1,6 @@
-﻿namespace ViNgocHiep_2123110365.Data.Entities
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace ViNgocHiep_2123110365.Data.Entities
 {
     public class Category
     {
@@ -13,6 +15,7 @@
         public DateTime? DeletedAt { get; set; }
 
         // Navigation Properties
+        [ForeignKey("ParentId")]
         public Category? ParentCategory { get; set; }
         public ICollection<Category> SubCategories { get; set; } = new List<Category>();
         public ICollection<Product> Products { get; set; } = new List<Product>();

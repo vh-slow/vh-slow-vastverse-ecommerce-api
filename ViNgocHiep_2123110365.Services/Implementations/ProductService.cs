@@ -128,7 +128,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             return suggestions;
         }
 
-        public async Task<PagedResponse<ProductResponse>> GetProductsForClientAsync(ClientProductFilter filter)
+        public async Task<PagedResponse<ProductResponse>> GetProductsForClientAsync(ClientProductFilter filter, Guid? userId = null)
         {
             var query = _context.Products
                 .Include(p => p.Category)
@@ -148,7 +148,6 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 else
                 {
                     var suggestedNames = await GetSearchSuggestionsAsync(filter.SearchQuery, 10);
-
                     if (suggestedNames.Any())
                     {
                         query = query.Where(p => suggestedNames.Contains(p.Name));
@@ -175,9 +174,52 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 query = query.Where(p => p.ProductVariants.Any(v => v.Price <= filter.MaxPrice.Value));
             }
 
+            if (!string.IsNullOrWhiteSpace(filter.SortBy))
+            {
+                query = filter.SortBy.ToLower() switch
+                {
+                    "price_asc" => query.OrderBy(p => p.ProductVariants.Min(v => v.Price)),
+                    "price_desc" => query.OrderByDescending(p => p.ProductVariants.Min(v => v.Price)),
+                    "oldest" => query.OrderBy(p => p.CreatedAt),
+                    "newest" => query.OrderByDescending(p => p.CreatedAt),
+                    "best_selling" => query.OrderByDescending(p =>
+                                p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => (int?)oi.Quantity) ?? 0),
+                    _ => query.OrderByDescending(p => p.CreatedAt)
+                };
+            }
+            else
+            {
+                List<int> recentProductIds = new List<int>();
+
+                if (userId.HasValue)
+                {
+                    recentProductIds = await _context.ProductViews
+                        .Where(pv => pv.UserId == userId.Value)
+                        .OrderByDescending(pv => pv.ViewedAt)
+                        .Select(pv => pv.ProductId)
+                        .Distinct()
+                        .Take(20)
+                        .ToListAsync();
+                }
+
+                if (recentProductIds.Any())
+                {
+                    query = query
+                        .OrderByDescending(p => recentProductIds.Contains(p.Id) ? 1 : 0)
+                        .ThenByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => (int?)oi.Quantity) ?? 0)
+                        .ThenByDescending(p => p.CreatedAt);
+                }
+                else
+                {
+                    query = query
+                        .OrderByDescending(p => p.ProductVariants.SelectMany(v => v.OrderItems).Sum(oi => (int?)oi.Quantity) ?? 0)
+                        .ThenByDescending(p => p.CreatedAt);
+                }
+            }
+
             var totalRecords = await query.CountAsync();
+
             var products = await query
-                .OrderByDescending(p => p.CreatedAt)
                 .Skip((filter.PageNumber - 1) * filter.PageSize)
                 .Take(filter.PageSize)
                 .ToListAsync();
@@ -288,7 +330,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                 Name = p.Name,
                 Slug = p.Slug,
                 CategoryName = p.Category?.Name ?? "N/A",
-                MainImageUrl = p.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl,
+                MainImage = p.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl,
                 Status = p.Status,
                 Variants = p.ProductVariants.Select(v => new VariantResponseDto
                 {
@@ -301,37 +343,48 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             }).ToList();
         }
 
-        public async Task<ProductResponse> GetProductByIdAsync(int id)
+        public async Task<ProductAdminDetailResponse> GetProductByIdAsync(int id)
         {
             var product = await _context.Products
-                .Include(p => p.Category)
                 .Include(p => p.ProductImages)
                 .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
                 .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
 
-            if (product == null) throw new NotFoundException("Product", id);
+            if (product == null) throw new NotFoundException("Sản phẩm không tồn tại trong hệ thống.");
 
-            return new ProductResponse
+            return new ProductAdminDetailResponse
             {
                 Id = product.Id,
+                CategoryId = product.CategoryId,
                 Name = product.Name,
                 Slug = product.Slug,
-                CategoryName = product.Category?.Name ?? "",
-                MainImageUrl = product.ProductImages.FirstOrDefault(img => img.IsMain)?.ImageUrl,
+                Description = product.Description,
                 Status = product.Status,
+                Images = product.ProductImages.OrderByDescending(img => img.IsMain).Select(img => new ProductImageDto
+                {
+                    Id = img.Id,
+                    ImageUrl = img.ImageUrl,
+                    IsMain = img.IsMain
+                }).ToList(),
                 Variants = product.ProductVariants.Select(v => new VariantResponseDto
                 {
                     Id = v.Id,
                     Sku = v.Sku,
                     VariantName = v.VariantName,
                     Price = v.Price,
-                    StockQuantity = v.StockQuantity
+                    StockQuantity = v.StockQuantity,
+                    ImageUrl = v.ImageUrl
                 }).ToList()
             };
         }
 
         public async Task<ProductResponse> CreateProductAsync(ProductCreateRequest request, Guid currentUserId)
         {
+            var userExists = await _context.Users.AnyAsync(u => u.Id == currentUserId);
+            if (!userExists)
+            {
+                throw new UnauthorizedException("Phiên đăng nhập không hợp lệ hoặc tài khoản không còn tồn tại. Vui lòng đăng nhập lại!");
+            }
             var categoryExists = await _context.Categories.AnyAsync(c => c.Id == request.CategoryId && c.DeletedAt == null);
             if (!categoryExists)
                 throw new NotFoundException("Category", request.CategoryId);
@@ -375,6 +428,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                         VariantName = variantDto.VariantName,
                         Price = variantDto.Price,
                         StockQuantity = variantDto.InitialStock,
+                        ImageUrl = variantDto.ImageUrl,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -416,45 +470,122 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<bool> UpdateProductAsync(int id, ProductUpdateRequest request)
         {
-            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
+            var product = await _context.Products
+                .Include(p => p.ProductVariants.Where(v => v.DeletedAt == null))
+                .FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null);
+
             if (product == null) throw new NotFoundException("Product", id);
 
             var categoryExists = await _context.Categories.AnyAsync(c => c.Id == request.CategoryId && c.DeletedAt == null);
             if (!categoryExists) throw new BadRequestException("Danh mục không tồn tại.");
 
-            string oldSlug = product.Slug;
+            using var transaction = await _context.Database.BeginTransactionAsync();
 
-            if (product.Name != request.Name)
+            try
             {
-                string baseSlug = StringHelper.GenerateSlug(request.Name);
-                string finalSlug = baseSlug;
-                int counter = 1;
-                while (await _context.Products.AnyAsync(p => p.Slug == finalSlug && p.Id != id))
+                string oldSlug = product.Slug;
+                if (product.Name != request.Name)
                 {
-                    finalSlug = $"{baseSlug}-{counter}";
-                    counter++;
+                    string baseSlug = StringHelper.GenerateSlug(request.Name);
+                    string finalSlug = baseSlug;
+                    int counter = 1;
+                    while (await _context.Products.AnyAsync(p => p.Slug == finalSlug && p.Id != id))
+                    {
+                        finalSlug = $"{baseSlug}-{counter}";
+                        counter++;
+                    }
+                    product.Slug = finalSlug;
                 }
-                product.Slug = finalSlug;
+
+                product.Name = request.Name;
+                product.CategoryId = request.CategoryId;
+                product.Description = request.Description;
+                product.Status = request.Status;
+                product.UpdatedAt = DateTime.UtcNow;
+
+                _context.Products.Update(product);
+
+                var existingVariants = product.ProductVariants.ToList();
+                var incomingVariantIds = request.Variants.Where(v => v.Id > 0).Select(v => v.Id).ToList();
+
+                var variantsToDelete = existingVariants.Where(ev => !incomingVariantIds.Contains(ev.Id)).ToList();
+                foreach (var variant in variantsToDelete)
+                {
+                    variant.DeletedAt = DateTime.UtcNow;
+                    _context.ProductVariants.Update(variant);
+                }
+
+                foreach (var reqVariant in request.Variants)
+                {
+                    if (reqVariant.Id == 0)
+                    {
+                        if (await _context.ProductVariants.AnyAsync(v => v.Sku == reqVariant.Sku && v.DeletedAt == null))
+                            throw new BadRequestException($"Mã SKU '{reqVariant.Sku}' đã tồn tại trong hệ thống.");
+
+                        var newVariant = new ProductVariant
+                        {
+                            ProductId = product.Id,
+                            Sku = reqVariant.Sku,
+                            VariantName = reqVariant.VariantName,
+                            Price = reqVariant.Price,
+                            StockQuantity = reqVariant.StockQuantity,
+                            ImageUrl = reqVariant.ImageUrl,
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        _context.ProductVariants.Add(newVariant);
+                    }
+                    else
+                    {
+                        var variantToUpdate = existingVariants.FirstOrDefault(ev => ev.Id == reqVariant.Id);
+                        if (variantToUpdate != null)
+                        {
+                            if (await _context.ProductVariants.AnyAsync(v => v.Sku == reqVariant.Sku && v.Id != reqVariant.Id && v.DeletedAt == null))
+                                throw new BadRequestException($"Mã SKU '{reqVariant.Sku}' đã tồn tại cho một biến thể khác.");
+
+                            variantToUpdate.Sku = reqVariant.Sku;
+                            variantToUpdate.VariantName = reqVariant.VariantName;
+                            variantToUpdate.Price = reqVariant.Price;
+                            variantToUpdate.ImageUrl = reqVariant.ImageUrl;
+
+                            variantToUpdate.StockQuantity = reqVariant.StockQuantity;
+                            variantToUpdate.UpdatedAt = DateTime.UtcNow;
+
+                            _context.ProductVariants.Update(variantToUpdate);
+                        }
+                    }
+                }
+
+                if (request.DeletedImageIds != null && request.DeletedImageIds.Any())
+                {
+                    var imagesToDelete = await _context.ProductImages
+                        .Where(img => img.ProductId == id && request.DeletedImageIds.Contains(img.Id))
+                        .ToListAsync();
+
+                    if (imagesToDelete.Any())
+                    {
+                        foreach (var img in imagesToDelete) { FileHelper.DeleteFile(img.ImageUrl); }
+
+                        _context.ProductImages.RemoveRange(imagesToDelete);
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{oldSlug}");
+                if (oldSlug != product.Slug)
+                {
+                    await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
+                }
+
+                return true;
             }
-
-            product.Name = request.Name;
-            product.CategoryId = request.CategoryId;
-            product.Description = request.Description;
-            product.Status = request.Status;
-            product.UpdatedAt = DateTime.UtcNow;
-
-            _context.Products.Update(product);
-            await _context.SaveChangesAsync();
-
-            await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{oldSlug}");
-            if (oldSlug != product.Slug)
+            catch (Exception)
             {
-                await _cacheService.RemoveDataAsync($"{CACHE_KEY_PRODUCT_DETAIL_PREFIX}{product.Slug}");
+                await transaction.RollbackAsync();
+                throw;
             }
-
-            return true;
         }
-
         public async Task<bool> DeleteProductAsync(int id)
         {
             var product = await _context.Products

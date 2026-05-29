@@ -10,6 +10,9 @@
         public decimal PriceSnapshot { get; set; }
         public string NameSnapshot { get; set; } = string.Empty;
 
+        public string SkuSnapshot { get; set; } = string.Empty;
+        public string ImageSnapshot { get; set; } = string.Empty;
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
 

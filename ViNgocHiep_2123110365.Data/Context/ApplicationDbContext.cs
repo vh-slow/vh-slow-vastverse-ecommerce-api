@@ -175,10 +175,10 @@ namespace ViNgocHiep_2123110365.Data.Context
             });
         }
 
+        // 2. Viết lại hàm SaveChangesAsync (Cơ chế 2 bước)
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            var userId = _currentUserService.UserId ?? Guid.Empty;
-
+            var userId = _currentUserService.UserId;
             var auditEntries = new List<AuditEntry>();
 
             foreach (var entry in ChangeTracker.Entries())
@@ -192,11 +192,17 @@ namespace ViNgocHiep_2123110365.Data.Context
                     UserId = userId,
                     CreatedAt = DateTime.UtcNow
                 };
-
                 auditEntries.Add(auditEntry);
 
                 foreach (var property in entry.Properties)
                 {
+                    // NẾU LÀ PROPERTY TẠM THỜI (Ví dụ ID lúc Create), LƯU VÀO DANH SÁCH CHỜ
+                    if (property.IsTemporary)
+                    {
+                        auditEntry.TemporaryProperties.Add(property);
+                        continue;
+                    }
+
                     string propertyName = property.Metadata.Name;
 
                     if (property.Metadata.IsPrimaryKey())
@@ -229,33 +235,62 @@ namespace ViNgocHiep_2123110365.Data.Context
                 }
             }
 
-            foreach (var auditEntry in auditEntries)
+            // BƯỚC LƯU 1: Lưu các thay đổi thực tế vào Database (Hành động này sẽ ép DB sinh ra ID thật)
+            var result = await base.SaveChangesAsync(cancellationToken);
+
+            // SAU KHI LƯU 1: Quét lại những Audit bị thiếu ID, bốc ID thật vừa tạo gán vào
+            foreach (var auditEntry in auditEntries.Where(a => a.TemporaryProperties.Any()))
             {
-                var log = new AuditLog
+                // Update lại action cho chắc chắn
+                if (string.IsNullOrEmpty(auditEntry.Action)) auditEntry.Action = "CREATE";
+
+                foreach (var prop in auditEntry.TemporaryProperties)
                 {
-                    UserId = auditEntry.UserId,
-                    Action = auditEntry.Action,
-                    TableName = auditEntry.TableName,
-                    RecordId = JsonSerializer.Serialize(auditEntry.KeyValues),
-                    OldData = auditEntry.OldValues.Any() ? JsonSerializer.Serialize(auditEntry.OldValues) : null,
-                    NewData = auditEntry.NewValues.Any() ? JsonSerializer.Serialize(auditEntry.NewValues) : null,
-                    CreatedAt = auditEntry.CreatedAt
-                };
-                AuditLogs.Add(log);
+                    if (prop.Metadata.IsPrimaryKey())
+                    {
+                        auditEntry.KeyValues[prop.Metadata.Name] = prop.CurrentValue!;
+                    }
+                    else
+                    {
+                        auditEntry.NewValues[prop.Metadata.Name] = prop.CurrentValue!;
+                    }
+                }
             }
 
-            return await base.SaveChangesAsync(cancellationToken);
+            // BƯỚC LƯU 2: Đẩy Audit Log đã hoàn chỉnh vào Database
+            if (auditEntries.Any())
+            {
+                foreach (var auditEntry in auditEntries)
+                {
+                    var log = new AuditLog
+                    {
+                        UserId = auditEntry.UserId,
+                        Action = auditEntry.Action,
+                        TableName = auditEntry.TableName,
+                        RecordId = JsonSerializer.Serialize(auditEntry.KeyValues),
+                        OldData = auditEntry.OldValues.Any() ? JsonSerializer.Serialize(auditEntry.OldValues) : null,
+                        NewData = auditEntry.NewValues.Any() ? JsonSerializer.Serialize(auditEntry.NewValues) : null,
+                        CreatedAt = auditEntry.CreatedAt
+                    };
+                    AuditLogs.Add(log);
+                }
+                await base.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
         }
     }
 
     public class AuditEntry
     {
-        public Guid UserId { get; set; }
+        public Guid? UserId { get; set; }
         public string Action { get; set; } = string.Empty;
         public string TableName { get; set; } = string.Empty;
         public Dictionary<string, object> KeyValues { get; } = new Dictionary<string, object>();
         public Dictionary<string, object> OldValues { get; } = new Dictionary<string, object>();
         public Dictionary<string, object> NewValues { get; } = new Dictionary<string, object>();
         public DateTime CreatedAt { get; set; }
+
+        public List<Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry> TemporaryProperties { get; } = new();
     }
 }

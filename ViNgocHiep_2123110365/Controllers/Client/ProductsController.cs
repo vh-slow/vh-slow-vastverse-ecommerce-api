@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ViNgocHiep_2123110365.Data.Interfaces;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Products;
 using ViNgocHiep_2123110365.Services.Interfaces;
 
@@ -11,10 +12,12 @@ namespace ViNgocHiep_2123110365.API.Controllers.Client
     public class ProductsController : ControllerBase
     {
         private readonly IProductService _productService;
+        private readonly ICurrentUserService _currentUserService;
 
-        public ProductsController(IProductService productService)
+        public ProductsController(IProductService productService, ICurrentUserService currentUserService)
         {
             _productService = productService;
+            _currentUserService = currentUserService;
         }
 
         [HttpGet("suggestions")]
@@ -34,7 +37,8 @@ namespace ViNgocHiep_2123110365.API.Controllers.Client
         [HttpGet]
         public async Task<IActionResult> GetProducts([FromQuery] ClientProductFilter filter)
         {
-            var result = await _productService.GetProductsForClientAsync(filter);
+            var userId = _currentUserService.UserId;
+            var result = await _productService.GetProductsForClientAsync(filter, userId);
             return Ok(new { StatusCode = 200, Message = "Thành công", Data = result });
         }
 

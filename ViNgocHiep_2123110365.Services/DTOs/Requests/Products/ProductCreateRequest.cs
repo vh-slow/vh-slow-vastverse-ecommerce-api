@@ -33,5 +33,7 @@ namespace ViNgocHiep_2123110365.Services.DTOs.Requests.Products
 
         [Range(0, int.MaxValue, ErrorMessage = "Tồn kho không hợp lệ")]
         public int InitialStock { get; set; }
+
+        public string? ImageUrl { get; set; }
     }
 }

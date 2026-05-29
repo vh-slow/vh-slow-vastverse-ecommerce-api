@@ -123,7 +123,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<bool> UpdateProductSpecsAsync(int productId, List<ProductSpecRequest> requests)
         {
-            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == productId && p.DeletedAt == null);
+            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == productId);
             if (product == null)
                 throw new NotFoundException("Sản phẩm không tồn tại.");
 

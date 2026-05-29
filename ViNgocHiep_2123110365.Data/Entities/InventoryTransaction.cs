@@ -1,4 +1,5 @@
-﻿using ViNgocHiep_2123110365.Data.Enums;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+using ViNgocHiep_2123110365.Data.Enums;
 
 namespace ViNgocHiep_2123110365.Data.Entities
 {
@@ -16,6 +17,8 @@ namespace ViNgocHiep_2123110365.Data.Entities
 
         // Navigation Properties
         public ProductVariant ProductVariant { get; set; } = null!;
+
+        [ForeignKey("CreatedBy")]
         public User User { get; set; } = null!;
     }
 }

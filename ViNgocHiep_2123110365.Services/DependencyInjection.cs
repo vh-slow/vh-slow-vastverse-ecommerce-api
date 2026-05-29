@@ -43,8 +43,11 @@ namespace ViNgocHiep_2123110365.Services
             services.AddScoped<ICleanupJobService, CleanupJobService>();
 
             services.AddScoped<IInventoryService, InventoryService>();
+            services.AddScoped<IUserManagementService, UserManagementService>();
 
             services.AddScoped<IAuditLogService, AuditLogService>();
+
+            services.AddScoped<IDashboardService, DashboardService>();
 
             return services;
         }

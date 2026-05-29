@@ -108,12 +108,25 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
         public async Task<CategoryResponse> CreateCategoryAsync(CategoryRequest request)
         {
-            await ValidateTwoLevelHierarchyAsync(request.ParentId);
+            if (request.ParentId.HasValue)
+            {
+                await ValidateTwoLevelHierarchyAsync(request.ParentId.Value);
+            }
+
+            string baseSlug = StringHelper.GenerateSlug(request.Name);
+            string finalSlug = baseSlug;
+            int counter = 1;
+
+            while (await _context.Categories.AnyAsync(c => c.Slug == finalSlug))
+            {
+                finalSlug = $"{baseSlug}-{counter}";
+                counter++;
+            }
 
             var category = new Category
             {
                 Name = request.Name,
-                Slug = request.Slug,
+                Slug = finalSlug,
                 ParentId = request.ParentId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -134,19 +147,39 @@ namespace ViNgocHiep_2123110365.Services.Implementations
             var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id && c.DeletedAt == null);
             if (category == null) throw new NotFoundException("Danh mục không tồn tại hoặc đã bị xóa.");
 
-            await ValidateTwoLevelHierarchyAsync(request.ParentId, id);
+            if (request.ParentId.HasValue)
+            {
+                await ValidateTwoLevelHierarchyAsync(request.ParentId.Value, id);
+            }
+
+            if (category.Name != request.Name)
+            {
+                string baseSlug = StringHelper.GenerateSlug(request.Name);
+                string finalSlug = baseSlug;
+                int counter = 1;
+
+                while (await _context.Categories.AnyAsync(c => c.Slug == finalSlug && c.Id != id))
+                {
+                    finalSlug = $"{baseSlug}-{counter}";
+                    counter++;
+                }
+                category.Slug = finalSlug;
+            }
 
             category.Name = request.Name;
-            category.Slug = request.Slug;
             category.ParentId = request.ParentId;
             category.UpdatedAt = DateTime.UtcNow;
 
             if (request.ImageFile != null)
             {
                 var newImage = await FileHelper.UploadFileAsync(request.ImageFile, "categories");
-                if (!string.IsNullOrEmpty(newImage)) category.Image = newImage;
+                if (!string.IsNullOrEmpty(newImage))
+                {
+                    category.Image = newImage;
+                }
             }
 
+            _context.Categories.Update(category);
             await _context.SaveChangesAsync();
 
             await ClearCategoryCachesAsync();
@@ -224,7 +257,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             if (string.IsNullOrWhiteSpace(searchQuery))
             {
-                await _cacheService.SetDataAsync(CACHE_KEY_PARENTS, result, TimeSpan.FromHours(2));
+                await _cacheService.SetDataAsync(CACHE_KEY_PARENTS, result, TimeSpan.FromHours(1));
             }
 
             return result;
@@ -262,7 +295,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
 
             if (string.IsNullOrWhiteSpace(searchQuery))
             {
-                await _cacheService.SetDataAsync(CACHE_KEY_CHILDREN, result, TimeSpan.FromHours(2));
+                await _cacheService.SetDataAsync(CACHE_KEY_CHILDREN, result, TimeSpan.FromHours(1));
             }
 
             return result;

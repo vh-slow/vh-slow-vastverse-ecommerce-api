@@ -172,6 +172,7 @@ namespace ViNgocHiep_2123110365.Services.Implementations
                     ProductVariantId = sd.ProductVariantId,
                     Sku = sd.ProductVariant!.Sku,
                     ProductName = $"{sd.ProductVariant.Product!.Name} - {sd.ProductVariant.VariantName}",
+                    ImageUrl = sd.ProductVariant.ImageUrl,
                     Quantity = sd.Quantity,
                     ImportPrice = sd.ImportPrice
                 }).ToList()

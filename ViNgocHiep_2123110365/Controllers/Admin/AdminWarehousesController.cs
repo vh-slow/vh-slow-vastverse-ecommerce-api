@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ViNgocHiep_2123110365.Services.DTOs.Filters;
 using ViNgocHiep_2123110365.Services.DTOs.Requests.Warehouses;
 using ViNgocHiep_2123110365.Services.Interfaces;
 
@@ -18,9 +19,10 @@ namespace ViNgocHiep_2123110365.API.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] WarehouseFilter filter)
         {
-            var result = await _warehouseService.GetAllWarehousesAsync();
+            var result = await _warehouseService.GetWarehousesPaginationAsync(filter);
+
             return Ok(new { StatusCode = 200, Message = "Thành công", Data = result });
         }
 
@@ -50,6 +52,20 @@ namespace ViNgocHiep_2123110365.API.Controllers.Admin
         {
             await _warehouseService.DeleteWarehouseAsync(id);
             return Ok(new { StatusCode = 200, Message = "Xóa kho hàng thành công" });
+        }
+
+        [HttpPatch("{id}/restore")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            await _warehouseService.RestoreWarehouseAsync(id);
+            return Ok(new { StatusCode = 200, Message = "Khôi phục kho hàng thành công" });
+        }
+
+        [HttpPut("{id}/set-active")]
+        public async Task<IActionResult> SetActive(int id)
+        {
+            await _warehouseService.SetActiveWarehouseAsync(id);
+            return Ok(new { StatusCode = 200, Message = "Đã thiết lập kho này làm kho hoạt động chính" });
         }
     }
 }

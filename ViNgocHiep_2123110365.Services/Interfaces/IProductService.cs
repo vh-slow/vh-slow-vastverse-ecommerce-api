@@ -7,12 +7,12 @@ namespace ViNgocHiep_2123110365.Services.Interfaces
 {
     public interface IProductService
     {
-        Task<PagedResponse<ProductResponse>> GetProductsForClientAsync(ClientProductFilter filter);
+        Task<PagedResponse<ProductResponse>> GetProductsForClientAsync(ClientProductFilter filter, Guid? userId);
         Task<PagedResponse<ProductResponse>> GetProductsForAdminAsync(AdminProductFilter filter);
 
         Task<ProductResponse> CreateProductAsync(ProductCreateRequest request, Guid currentUserId);
 
-        Task<ProductResponse> GetProductByIdAsync(int id);
+        Task<ProductAdminDetailResponse> GetProductByIdAsync(int id);
 
         Task<bool> UpdateProductAsync(int id, ProductUpdateRequest request);
 
